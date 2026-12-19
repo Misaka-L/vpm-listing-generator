@@ -43,7 +43,7 @@ Cache `.vpm-state.json` between runs with `actions/cache`:
 
 ```yaml
 - name: Restore state cache
-  uses: actions/cache@v4
+  uses: actions/cache@v6
   with:
     path: .vpm-state.json
     key: vpm-state-${{ hashFiles('vpm-listing.toml') }}-${{ github.run_id }}
