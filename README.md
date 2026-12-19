@@ -113,6 +113,7 @@ Ready-to-use scenario folders under [`samples/`](samples/), each containing a `v
 
 - [Configuration Reference](docs/usage/configuration.md) — All `vpm-listing.toml` sections, providers, storages, auth profiles, and state options
 - [CLI & Workflows](docs/usage/cli.md) — `validate` / `build` options, exit codes, GitHub Actions CI, and hash change policies
+- [Architecture Overview](docs/dev/architecture.md) — Core abstractions, build pipeline, partial ZIP reads, state schema, and extension points
 
 ## Development & Testing
 
