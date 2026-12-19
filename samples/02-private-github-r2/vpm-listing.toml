@@ -1,0 +1,44 @@
+[listing]
+id = "com.example.private-vpm"
+name = "My Private VPM Listing"
+author = "Example Team"
+url = "https://vpm.example.com/index.json"
+
+[build]
+default_storage = "r2"
+on_hash_mismatch = "error"
+
+[state]
+type = "s3"
+endpoint = "https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com"
+bucket = "vpm-private-state"
+region = "auto"
+force_path_style = true
+key = "state/vpm-state.json"
+auth = "r2"
+
+[auth.github_org]
+type = "github-app"
+app_id_env = "GH_APP_ID"
+private_key_env = "GH_APP_PRIVATE_KEY" # inline PEM or path to .pem file
+
+[auth.r2]
+type = "s3"
+access_key_id_env = "R2_ACCESS_KEY_ID"
+secret_access_key_env = "R2_SECRET_ACCESS_KEY"
+
+[storages.r2]
+type = "s3"
+endpoint = "https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com"
+bucket = "vpm-packages"
+region = "auto"
+force_path_style = true
+public_base_url = "https://packages.example.com"
+key_template = "packages/{name}/{version}/{name}-{version}-{sha256:8}.zip"
+auth = "r2"
+
+[[sources]]
+type = "github"
+repo = "my-org/private-sdk"
+auth = "github_org"
+storage = "r2"

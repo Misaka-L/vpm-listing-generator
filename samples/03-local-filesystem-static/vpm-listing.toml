@@ -1,0 +1,25 @@
+[listing]
+id = "com.example.local-vpm"
+name = "My Local VPM Listing"
+author = "Example Team"
+url = "https://vpm.example.com/index.json"
+
+[build]
+default_storage = "pages"
+
+[state]
+type = "file"
+path = ".vpm-state.json"
+
+[storages.pages]
+type = "filesystem"
+output_dir = "./dist/packages"
+public_base_url = "https://vpm.example.com/packages"
+key_template = "{name}/{version}/{name}-{version}.zip"
+
+[[sources]]
+type = "local"
+path = "./packages"
+pattern = "*.zip"
+recursive = true
+storage = "pages"

@@ -1,0 +1,68 @@
+[listing]
+id = "com.example.hybrid-vpm"
+name = "My Hybrid VPM Listing"
+author = "Example Team"
+url = "https://vpm.example.com/index.json"
+
+[build]
+default_storage = "passthrough"
+include_prereleases = true
+on_hash_mismatch = "warn"
+require_sha256 = true
+max_concurrency = 4
+
+[build.default_auth]
+github = "github_org_a"
+
+[state]
+type = "file"
+path = ".vpm-state.json"
+
+[auth.github_org_a]
+type = "github-app"
+app_id_env = "ORG_A_GH_APP_ID"
+private_key_env = "ORG_A_GH_APP_KEY" # inline PEM or path to .pem file
+fallback_auth = "github_public"
+
+[auth.github_public]
+type = "github-token"
+token_env = "GITHUB_TOKEN"
+
+[auth.r2_main]
+type = "s3"
+access_key_id_env = "R2_ACCESS_KEY_ID"
+secret_access_key_env = "R2_SECRET_ACCESS_KEY"
+
+[storages.passthrough]
+type = "passthrough"
+allow_authenticated_origin = false
+
+[storages.r2]
+type = "s3"
+endpoint = "https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com"
+bucket = "vpm-packages"
+region = "auto"
+force_path_style = true
+public_base_url = "https://packages.example.com"
+key_template = "packages/{name}/{version}/{name}-{version}-{sha256:8}.zip"
+auth = "r2_main"
+
+[[sources]]
+type = "github"
+repo = "vrchat/packages"
+auth = "github_public"
+storage = "passthrough"
+include_prereleases = false
+
+[[sources]]
+id = "internal-sdk"
+type = "github"
+repo = "org-a/private-sdk"
+storage = "r2"
+asset_pattern = "*.zip"
+on_hash_mismatch = "error"
+
+[[sources]]
+type = "local"
+path = "./local-packages"
+storage = "r2"

@@ -1,0 +1,23 @@
+[listing]
+id = "com.example.public-vpm"
+name = "My Public VPM Listing"
+author = "Example Team"
+url = "https://vpm.example.com/index.json"
+
+[build]
+default_storage = "passthrough"
+include_prereleases = true
+
+[state]
+type = "file"
+path = ".vpm-state.json"
+
+[[sources]]
+type = "github"
+repo = "vrchat/packages"
+include_prereleases = false
+
+[[sources]]
+type = "github"
+repo = "my-org/public-tools"
+asset_pattern = "*.zip"
