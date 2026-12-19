@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vpm-listing</AssemblyName>
+    <RootNamespace>VpmListingGenerator</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VpmListingGenerator.UnitTests" />
+    <InternalsVisibleTo Include="VpmListingGenerator.IntegrationTests" />
+  </ItemGroup>
+</Project>

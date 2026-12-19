@@ -1,0 +1,98 @@
+# VPM repository metadata (top-level fields of generated index.json)
+[listing]
+id = "com.example.vpm"
+name = "My VPM Listing"
+author = "Example Team"
+url = "https://vpm.example.com/index.json"
+
+# Global build and supply-chain integrity settings
+[build]
+default_storage = "passthrough"
+include_prereleases = true          # Global default; individual sources can override
+on_hash_mismatch = "warn"           # "warn" | "error" | "ignore"
+require_sha256 = true               # Stream-hash assets missing digest metadata
+max_concurrency = 4
+
+[build.default_auth]
+github = "github_org_a"
+
+# Incremental state cache backend
+[state]
+type = "file"                       # "file" | "s3" | "none"
+path = ".vpm-state.json"
+# Optional private R2/S3 state store (do not store in a public bucket):
+# type = "s3"
+# endpoint = "https://<account_id>.r2.cloudflarestorage.com"
+# bucket = "vpm-private-state"
+# region = "auto"
+# force_path_style = true
+# key = "state/vpm-state.json"
+# auth = "r2_main"
+
+# ========================
+# Named credential registry (env var names only; never commit secrets)
+# ========================
+
+[auth.github_org_a]
+type = "github-app"
+app_id_env = "ORG_A_GH_APP_ID"
+private_key_env = "ORG_A_GH_APP_KEY"  # PEM contents or path to .pem file
+fallback_auth = "github_public"
+
+[auth.github_public]
+type = "github-token"
+token_env = "GITHUB_TOKEN"
+
+[auth.r2_main]
+type = "s3"
+access_key_id_env = "R2_ACCESS_KEY_ID"
+secret_access_key_env = "R2_SECRET_ACCESS_KEY"
+
+# ========================
+# Named storage backends
+# ========================
+
+[storages.passthrough]
+type = "passthrough"
+allow_authenticated_origin = false
+
+[storages.r2]
+type = "s3"
+endpoint = "https://<account_id>.r2.cloudflarestorage.com"
+bucket = "vpm-packages"
+region = "auto"
+force_path_style = true
+public_base_url = "https://packages.example.com"
+key_template = "packages/{name}/{version}/{name}-{version}-{sha256:8}.zip"
+auth = "r2_main"
+
+# Optional static filesystem storage (e.g. deploy alongside GitHub Pages)
+# [storages.pages]
+# type = "filesystem"
+# output_dir = "./dist/packages"
+# public_base_url = "https://vpm.example.com/packages"
+# key_template = "{name}/{version}/{name}-{version}.zip"
+
+# ========================
+# Package sources
+# ========================
+
+[[sources]]
+type = "github"
+repo = "vrchat/packages"
+auth = "github_public"
+storage = "passthrough"
+include_prereleases = false
+
+[[sources]]
+id = "internal-sdk"
+type = "github"
+repo = "org-a/private-sdk"
+storage = "r2"
+asset_pattern = "*.zip"
+on_hash_mismatch = "error"
+
+[[sources]]
+type = "local"
+path = "./local-packages"
+storage = "r2"

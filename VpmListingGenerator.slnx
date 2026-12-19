@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VpmListingGenerator/VpmListingGenerator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VpmListingGenerator.UnitTests/VpmListingGenerator.UnitTests.csproj" />
+    <Project Path="tests/VpmListingGenerator.IntegrationTests/VpmListingGenerator.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
