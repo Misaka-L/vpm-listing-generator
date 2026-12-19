@@ -1,0 +1,38 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        run: dotnet restore VpmListingGenerator.slnx
+
+      - name: Build solution
+        run: dotnet build VpmListingGenerator.slnx --no-restore -c Release
+
+      - name: Run unit & non-Docker tests
+        run: dotnet test --solution VpmListingGenerator.slnx --no-build -c Release --filter-not-trait "Category=Docker"
+
+      - name: Run Docker integration tests
+        run: dotnet test --project tests/VpmListingGenerator.IntegrationTests --no-build -c Release --filter-trait "Category=Docker"
