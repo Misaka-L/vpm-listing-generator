@@ -38,7 +38,7 @@ jobs:
           dotnet publish src/VpmListingGenerator/VpmListingGenerator.csproj \
             -c Release \
             -r ${{ matrix.rid }} \
-            --self-contained true \
+            --self-contained false \
             -p:PublishSingleFile=true \
             -o publish/${{ matrix.rid }}
 
@@ -47,4 +47,30 @@ jobs:
         with:
           name: vpm-listing-${{ matrix.rid }}
           path: publish/${{ matrix.rid }}
+          if-no-files-found: error
+
+  pack-tool:
+    name: Pack dotnet tool
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Pack CLI tool
+        run: |
+          dotnet pack src/VpmListingGenerator/VpmListingGenerator.csproj \
+            -c Release \
+            -o nupkg
+
+      - name: Upload tool package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vpm-listing-nupkg
+          path: nupkg/*.nupkg
           if-no-files-found: error

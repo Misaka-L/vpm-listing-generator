@@ -3,6 +3,16 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>vpm-listing</AssemblyName>
     <RootNamespace>VpmListingGenerator</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>vpm-listing</ToolCommandName>
+    <PackageId>VpmListingGenerator</PackageId>
+    <Description>CLI tool that aggregates VPM/UPM package ZIPs into a deterministic VPM repository index.json using HTTP Range requests.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
   </PropertyGroup>
 
   <ItemGroup>
