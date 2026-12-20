@@ -284,6 +284,9 @@ jobs:
     needs: [prepare, pack-tool, github-release]
     if: ${{ !inputs.dry_run && inputs.nuget_target != 'none' }}
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Setup .NET
@@ -297,27 +300,41 @@ jobs:
           name: vpm-listing-nupkg
           path: nupkg
 
+      - name: NuGet login (Trusted Publishing - nuget.org)
+        id: login-prod
+        if: ${{ inputs.nuget_target == 'nuget-org' }}
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: NuGet login (Trusted Publishing - int.nugettest.org)
+        id: login-test
+        if: ${{ inputs.nuget_target == 'int-nugettest' }}
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_TEST_USER }}
+          token-service-url: https://int.nugettest.org/api/v2/token
+          audience: https://int.nugettest.org
+
       - name: Push package to NuGet
         env:
           NUGET_TARGET: ${{ inputs.nuget_target }}
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-          NUGET_TEST_API_KEY: ${{ secrets.NUGET_TEST_API_KEY }}
+          PROD_API_KEY: ${{ steps.login-prod.outputs.NUGET_API_KEY }}
+          TEST_API_KEY: ${{ steps.login-test.outputs.NUGET_API_KEY }}
         run: |
           if [ "$NUGET_TARGET" = "int-nugettest" ]; then
-            SOURCE="https://int.nugettest.org/v3/index.json"
-            API_KEY="$NUGET_TEST_API_KEY"
-            SECRET_NAME="NUGET_TEST_API_KEY"
+            SOURCE="https://apiint.nugettest.org/v3/index.json"
+            API_KEY="$TEST_API_KEY"
           elif [ "$NUGET_TARGET" = "nuget-org" ]; then
             SOURCE="https://api.nuget.org/v3/index.json"
-            API_KEY="$NUGET_API_KEY"
-            SECRET_NAME="NUGET_API_KEY"
+            API_KEY="$PROD_API_KEY"
           else
             echo "::error::Unsupported nuget_target: ${NUGET_TARGET}"
             exit 1
           fi
 
           if [ -z "$API_KEY" ]; then
-            echo "::error::Required secret '${SECRET_NAME}' is not configured."
+            echo "::error::NuGet Trusted Publishing login did not return a temporary API key."
             exit 1
           fi
 
