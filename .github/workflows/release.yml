@@ -71,7 +71,11 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
+          TEMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
+          XDG_DATA_HOME: ${{ runner.temp }}/.local/share
         run: |
+          mkdir -p "$XDG_DATA_HOME"
           ARGS=(
             prepare
             --version "$INPUT_VERSION"
