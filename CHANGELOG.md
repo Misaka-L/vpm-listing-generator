@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-test.2026.12.20-15.21] - 2026-12-20
+
 ### Added
 
 - `vpm-listing` CLI (`.NET 11`) with `validate` and `build` commands to aggregate VPM/UPM package ZIPs into a deterministic VPM repository `index.json`.
@@ -23,4 +25,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.NET` tool packaging (`vpm-listing` / `VpmListingGenerator`) and single-file binary publishing for `linux-x64`, `win-x64`, and `osx-arm64`.
 - Usage guides (`docs/usage/`) and ready-to-use configuration samples (`samples/`).
 
-[Unreleased]: https://github.com/project-vrcz/vpm-listing-generator/commits/main
+[Unreleased]: https://github.com/Misaka-L/vpm-listing-generator/compare/v0.1.0-test.2026.12.20-15.21...HEAD
+[0.1.0-test.2026.12.20-15.21]: https://github.com/Misaka-L/vpm-listing-generator/releases/tag/v0.1.0-test.2026.12.20-15.21

@@ -6,7 +6,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>vpm-listing</ToolCommandName>
     <PackageId>VpmListingGenerator</PackageId>
-    <Version>0.0.0</Version>
+    <Version>0.1.0-test.2026.12.20-15.21</Version>
     <Authors>Misaka-L</Authors>
     <Description>CLI tool that aggregates VPM/UPM package ZIPs into a deterministic VPM repository index.json using HTTP Range requests.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
