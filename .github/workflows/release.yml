@@ -1,0 +1,355 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (SemVer, e.g. 0.1.0 or 0.1.0-alpha.1)'
+        required: true
+        type: string
+      nuget_target:
+        description: 'NuGet push target (use int-nugettest when testing on a fork)'
+        required: true
+        default: 'nuget-org'
+        type: choice
+        options:
+          - nuget-org
+          - int-nugettest
+          - none
+      prerelease:
+        description: 'Mark GitHub Release as prerelease (auto-enabled for SemVer prereleases)'
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: 'Validate, test, build, and pack without pushing git/release/NuGet'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CSPROJ_PATH: src/VpmListingGenerator/VpmListingGenerator.csproj
+  CHANGELOG_PATH: CHANGELOG.md
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.prep.outputs.version }}
+      tag: ${{ steps.prep.outputs.tag }}
+      is_prerelease: ${{ steps.prep.outputs.is_prerelease }}
+      commit_sha: ${{ steps.git.outputs.commit_sha }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Warn when pushing to nuget.org from a non-upstream repo
+        if: ${{ inputs.nuget_target == 'nuget-org' && github.repository != 'project-vrcz/vpm-listing-generator' && !inputs.dry_run }}
+        run: |
+          echo "::warning::Publishing to nuget.org from '${{ github.repository }}'. For fork testing, select 'int-nugettest' or 'none'."
+
+      - name: Prepare version and CHANGELOG
+        id: prep
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          TEMP: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
+          XDG_DATA_HOME: ${{ runner.temp }}/.local/share
+        run: |
+          mkdir -p "$XDG_DATA_HOME"
+          ARGS=(
+            prepare
+            --version "$INPUT_VERSION"
+            --csproj "$CSPROJ_PATH"
+            --changelog "$CHANGELOG_PATH"
+            --repo "${{ github.repository }}"
+            --notes-out release-notes.md
+            --github-output "$GITHUB_OUTPUT"
+          )
+          if [ "$DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          dotnet scripts/release.cs "${ARGS[@]}"
+
+      - name: Ensure git tag does not already exist
+        env:
+          TAG: ${{ steps.prep.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag '${TAG}' already exists."
+            exit 1
+          fi
+
+      - name: Restore dependencies
+        run: dotnet restore VpmListingGenerator.slnx
+
+      - name: Build solution
+        run: dotnet build VpmListingGenerator.slnx --no-restore -c Release
+
+      - name: Run unit & non-Docker tests
+        run: dotnet test --solution VpmListingGenerator.slnx --no-build -c Release --filter-not-trait "Category=Docker"
+
+      - name: Run Docker integration tests
+        run: dotnet test --project tests/VpmListingGenerator.IntegrationTests --no-build -c Release --filter-trait "Category=Docker"
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+      - name: Commit and tag release
+        id: git
+        env:
+          TAG: ${{ steps.prep.outputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            echo "[dry-run] Skipping git commit, tag, and push for ${TAG}."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add "$CSPROJ_PATH" "$CHANGELOG_PATH"
+          git commit -m "chore(release): ${TAG}"
+          git tag -a "$TAG" -m "Release ${TAG}"
+
+          SHA="$(git rev-parse HEAD)"
+          echo "commit_sha=${SHA}" >> "$GITHUB_OUTPUT"
+
+          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "refs/tags/${TAG}"
+
+  build-binaries:
+    name: Build (${{ matrix.rid }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        rid:
+          - linux-x64
+          - win-x64
+          - osx-arm64
+
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish CLI (${{ matrix.rid }})
+        run: |
+          dotnet publish "$CSPROJ_PATH" \
+            -c Release \
+            -r ${{ matrix.rid }} \
+            --self-contained false \
+            -p:PublishSingleFile=true \
+            -o publish/${{ matrix.rid }}
+
+      - name: Package archive (${{ matrix.rid }})
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          RID: ${{ matrix.rid }}
+        run: |
+          mkdir -p dist
+          ARCHIVE_BASE="vpm-listing-${TAG}-${RID}"
+          if [[ "$RID" == win-* ]]; then
+            (cd "publish/${RID}" && zip -r "${GITHUB_WORKSPACE}/dist/${ARCHIVE_BASE}.zip" .)
+          else
+            tar -czf "dist/${ARCHIVE_BASE}.tar.gz" -C "publish/${RID}" .
+          fi
+
+      - name: Upload binary archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: binary-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  pack-tool:
+    name: Pack dotnet tool
+    needs: prepare
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Pack CLI tool
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          PACK_ARGS=(-c Release -o nupkg)
+          if [ "$DRY_RUN" = "true" ]; then
+            PACK_ARGS+=("-p:Version=${VERSION}")
+          fi
+          dotnet pack "$CSPROJ_PATH" "${PACK_ARGS[@]}"
+          ls -la nupkg
+
+      - name: Upload tool package
+        uses: actions/upload-artifact@v7
+        with:
+          name: vpm-listing-nupkg
+          path: nupkg/*.nupkg
+          if-no-files-found: error
+
+  github-release:
+    name: Create GitHub Release
+    needs: [prepare, build-binaries, pack-tool]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release notes
+        uses: actions/download-artifact@v7
+        with:
+          name: release-notes
+          path: .
+
+      - name: Download binary archives
+        uses: actions/download-artifact@v7
+        with:
+          pattern: binary-*
+          path: assets
+          merge-multiple: true
+
+      - name: Download tool package
+        uses: actions/download-artifact@v7
+        with:
+          name: vpm-listing-nupkg
+          path: assets
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd assets
+          sha256sum * | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          AUTO_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
+        run: |
+          ARGS=(
+            "$TAG"
+            assets/*
+            --title "$TAG"
+            --notes-file release-notes.md
+            --verify-tag
+          )
+          if [ "$INPUT_PRERELEASE" = "true" ] || [ "$AUTO_PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+          gh release create "${ARGS[@]}" --repo "${{ github.repository }}"
+
+  publish-nuget:
+    name: Publish to NuGet (${{ inputs.nuget_target }})
+    needs: [prepare, pack-tool, github-release]
+    if: ${{ !inputs.dry_run && inputs.nuget_target != 'none' }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+          sparse-checkout: global.json
+          sparse-checkout-cone-mode: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Download tool package
+        uses: actions/download-artifact@v7
+        with:
+          name: vpm-listing-nupkg
+          path: nupkg
+
+      - name: NuGet login (Trusted Publishing - nuget.org)
+        id: login-prod
+        if: ${{ inputs.nuget_target == 'nuget-org' }}
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: NuGet login (Trusted Publishing - int.nugettest.org)
+        id: login-test
+        if: ${{ inputs.nuget_target == 'int-nugettest' }}
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_TEST_USER }}
+          token-service-url: https://int.nugettest.org/api/v2/token
+          audience: https://int.nugettest.org
+
+      - name: Push package to NuGet
+        env:
+          NUGET_TARGET: ${{ inputs.nuget_target }}
+          PROD_API_KEY: ${{ steps.login-prod.outputs.NUGET_API_KEY }}
+          TEST_API_KEY: ${{ steps.login-test.outputs.NUGET_API_KEY }}
+        run: |
+          if [ "$NUGET_TARGET" = "int-nugettest" ]; then
+            SOURCE="https://apiint.nugettest.org/v3/index.json"
+            API_KEY="$TEST_API_KEY"
+          elif [ "$NUGET_TARGET" = "nuget-org" ]; then
+            SOURCE="https://api.nuget.org/v3/index.json"
+            API_KEY="$PROD_API_KEY"
+          else
+            echo "::error::Unsupported nuget_target: ${NUGET_TARGET}"
+            exit 1
+          fi
+
+          if [ -z "$API_KEY" ]; then
+            echo "::error::NuGet Trusted Publishing login did not return a temporary API key."
+            exit 1
+          fi
+
+          dotnet nuget push nupkg/*.nupkg \
+            --source "$SOURCE" \
+            --api-key "$API_KEY" \
+            --skip-duplicate

@@ -19,7 +19,14 @@ Instead of downloading entire multi-MB archives just to inspect metadata, it rea
 
 **Prerequisites:** `.NET 11 SDK`.
 
-Run directly with:
+Install as a global .NET tool:
+
+```bash
+dotnet tool install -g VpmListingGenerator
+vpm-listing --help
+```
+
+Or run directly from source:
 
 ```bash
 dotnet run --project src/VpmListingGenerator -- <command> [options]

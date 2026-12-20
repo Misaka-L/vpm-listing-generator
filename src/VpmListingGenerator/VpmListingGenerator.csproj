@@ -6,8 +6,15 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>vpm-listing</ToolCommandName>
     <PackageId>VpmListingGenerator</PackageId>
+    <Version>0.0.0</Version>
+    <Authors>Misaka-L</Authors>
     <Description>CLI tool that aggregates VPM/UPM package ZIPs into a deterministic VPM repository index.json using HTTP Range requests.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/project-vrcz/vpm-listing-generator</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/project-vrcz/vpm-listing-generator.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>vpm;vrchat;upm;vcc;listing;cli;dotnet-tool</PackageTags>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
@@ -19,6 +26,10 @@
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>
